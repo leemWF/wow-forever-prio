@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WoW Forever · 海加尔山 Priority List 公开查询端</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    window.whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };
+  </script>
+  <script src="https://wow.zamimg.com/js/tooltips.js" defer></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 18% 0%, rgba(16, 185, 129, 0.14), transparent 42%),
+                  radial-gradient(circle at 85% 5%, rgba(168, 85, 247, 0.12), transparent 38%),
+                  #090d16;
+      color: #e2e8f0;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(20, 29, 46, 0.94), rgba(13, 19, 31, 0.97));
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .tab-active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #34d399;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-14">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090d16]/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-extrabold text-sm">
+          PL
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-extrabold text-white">WoW Forever · Priority List</span>
+            <span id="data-source-badge" class="rounded-full bg-amber-500/15 border border-amber-500/40 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+              正在同步...
+            </span>
+          </div>
+          <div class="text-[11px] text-slate-400">Phase 1 · 20人海加尔山巅 · 16/9/4 · +0.5/天 · 按 Item ID 双语合并 · 已拾取自动过滤</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="flex flex-wrap items-center gap-1 text-xs">
+          <button type="button" data-tab="lookup" class="tab-btn tab-active rounded-lg border border-transparent px-3 py-1.5 font-semibold transition">打团分装速查</button>
+          <button type="button" data-tab="roster" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 font-semibold text-slate-300 hover:bg-slate-800 transition">全团公开清单</button>
+          <button type="button" data-tab="history" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 font-semibold text-slate-300 hover:bg-slate-800 transition">拾取记录</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 pt-6 space-y-5">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden rounded-xl border border-emerald-500/50 bg-slate-900/95 px-4 py-2.5 text-xs font-semibold text-emerald-300 shadow-lg"></div>
+
+    <!-- KPI Strip -->
+    <section class="grid gap-3 sm:grid-cols-4">
+      <div class="glass-card rounded-xl p-3.5">
+        <div class="text-[11px] text-slate-400">已收录团员</div>
+        <div id="kpi-members" class="mt-1 text-2xl font-extrabold text-white font-mono">0</div>
+      </div>
+      <div class="glass-card rounded-xl p-3.5">
+        <div class="text-[11px] text-slate-400">当前生效规则</div>
+        <div class="mt-1 text-base font-bold text-emerald-300 font-mono">16 / 9 / 4 · +0.5/天</div>
+        <div class="text-[10px] text-slate-400">替补同等 +0.5/天 · 橙武开始拾取 -7</div>
+      </div>
+      <div class="glass-card rounded-xl p-3.5">
+        <div class="text-[11px] text-slate-400">已通过 Prio 拾取</div>
+        <div id="kpi-looted" class="mt-1 text-2xl font-extrabold text-sky-300 font-mono">0</div>
+      </div>
+      <div class="glass-card rounded-xl p-3.5">
+        <div class="text-[11px] text-slate-400">合规巡检（1武器/1饰品）</div>
+        <div id="kpi-violations" class="mt-1 text-xl font-extrabold font-mono text-emerald-400">全部合规</div>
+      </div>
+    </section>
+
+    <!-- Officer Audit Banner -->
+    <section id="audit-banner" class="hidden rounded-xl border border-rose-500/45 bg-rose-950/35 px-4 py-3 text-xs text-rose-200 space-y-1.5">
+      <div class="font-bold text-rose-300">⚠️ 规则合规巡检提醒（检测到违规填表，请 Officer 在 Google Sheet 中核对）：</div>
+      <ul id="audit-list" class="list-disc pl-5 space-y-1"></ul>
+    </section>
+
+    <!-- TAB 1: Raid Loot Lookup -->
+    <section id="panel-lookup" class="space-y-5">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 class="text-lg font-extrabold text-white">🎯 打团分装速查（按 Item ID 双语合并 · 自动过滤已拾取）</h1>
+            <p class="text-xs text-slate-400 mt-0.5">不同语言客户端填报的同一 Item ID 自动合并显示中英文名；已通过 Prio List 拾取的团员不再参与竞争</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <select id="lookup-boss-filter" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200">
+              <option value="">全部 Boss</option>
+            </select>
+            <input id="lookup-search" type="text" placeholder="搜索中文/英文装备名或 Item ID..." class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid gap-5 lg:grid-cols-12">
+          <!-- Left: Item List -->
+          <div class="lg:col-span-5 space-y-2">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+              <span>选择掉落装备（括号内为仍在竞争人数）</span>
+              <span id="lookup-item-count">0 件</span>
+            </div>
+            <div id="lookup-item-list" class="max-h-[460px] overflow-y-auto space-y-1.5 pr-1"></div>
+          </div>
+
+          <!-- Right: Adjudication Panel -->
+          <div id="lookup-detail-panel" class="lg:col-span-7 rounded-xl border border-slate-700/80 bg-slate-950/75 p-4 sm:p-5 space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Full Public Roster -->
+    <section id="panel-roster" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">📋 全团公开 Priority List 清单</h2>
+            <p class="text-xs text-slate-400 mt-0.5">汇总 Slot1 / Slot2 / Slot3、出勤明细（正常/替补/扣分）、橙武状态与已拾取标记</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="roster-search" type="text" placeholder="搜索团员名、职业或装备..." class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
+            <select id="roster-sort" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200">
+              <option value="att_desc">按累计出勤从高到低</option>
+              <option value="name_asc">按角色名 A-Z</option>
+              <option value="class_asc">按职业分组</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-700/80 text-slate-400">
+                <th class="py-2.5 pr-3 font-semibold">团员</th>
+                <th class="py-2.5 px-2 font-semibold">累计出勤</th>
+                <th class="py-2.5 px-2 font-semibold text-amber-300">Slot 1 (16)</th>
+                <th class="py-2.5 px-2 font-semibold text-purple-300">Slot 2 (9)</th>
+                <th class="py-2.5 px-2 font-semibold text-sky-300">Slot 3 (4)</th>
+              </tr>
+            </thead>
+            <tbody id="roster-table-body" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Loot History -->
+    <section id="panel-history" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">🏆 Priority List 拾取记录 (LootHistory)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">在此表中有记录的「团员 + Item ID」将自动从打团竞争列表中移出，仅作为已拾取历史展示</p>
+          </div>
+          <input id="history-search" type="text" placeholder="搜索团员、装备名或 Item ID..." class="w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-700/80 text-slate-400">
+                <th class="py-2.5 pr-3 font-semibold">日期</th>
+                <th class="py-2.5 px-2 font-semibold">Item ID</th>
+                <th class="py-2.5 px-2 font-semibold">装备（中 / 英）</th>
+                <th class="py-2.5 px-2 font-semibold">拾取团员</th>
+                <th class="py-2.5 px-2 font-semibold">对应槽位</th>
+                <th class="py-2.5 px-2 font-semibold">备注</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. Built-in Hyjal Summit Bilingual Item Dictionary (Merged with ItemDict tab)
+    // =========================================================================
+    const DEFAULT_ITEM_DICT = {
+  "278202": {
+    "en": "Dreampiercer",
+    "zh": "梦境穿刺者",
+    "category": "weapon",
+    "boss": "Bandalar"
+  },
+  "278203": {
+    "en": "Moonwoven Leggings",
+    "zh": "月织护腿",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278204": {
+    "en": "Wildkeeper's Cord",
+    "zh": "荒野守护者腰带",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278205": {
+    "en": "Longwatch Handguards",
+    "zh": "长望护手",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278206": {
+    "en": "Dreamcaller's Visage",
+    "zh": "唤梦者面甲",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278207": {
+    "en": "Ironoak Breastplate",
+    "zh": "铁橡胸甲",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278208": {
+    "en": "Seed of Eternity",
+    "zh": "永恒之种",
+    "category": "trinket",
+    "boss": "Bandalar"
+  },
+  "278209": {
+    "en": "Bandalar's Grasp",
+    "zh": "班达拉尔之握",
+    "category": "weapon",
+    "boss": "Bandalar"
+  },
+  "278210": {
+    "en": "Moonwake Bands",
+    "zh": "月迹护腕",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278211": {
+    "en": "Grovewalker Treads",
+    "zh": "林行者长靴",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278212": {
+    "en": "Mantle of the Greatstag",
+    "zh": "巨鹿衬肩",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278213": {
+    "en": "Stormroot Bindings",
+    "zh": "风暴之根护腕",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278214": {
+    "en": "Rootbreaker Boots",
+    "zh": "断根战靴",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278215": {
+    "en": "Drape of the Black Thorn",
+    "zh": "黑棘披风",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278496": {
+    "en": "Starbreaker Gauntlets",
+    "zh": "碎星护手",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278509": {
+    "en": "Vest of the Lightless Sky",
+    "zh": "无光苍穹外衣",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278513": {
+    "en": "Belt of Fallen Kingdoms",
+    "zh": "陨落王国腰带",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "278519": {
+    "en": "Votive Ring",
+    "zh": "祈愿之戒",
+    "category": "other",
+    "boss": "Bandalar"
+  },
+  "18202": {
+    "en": "Eskhandar's Left Claw",
+    "zh": "艾斯卡达尔的左爪",
+    "category": "weapon",
+    "boss": "Bandalar"
+  },
+  "278216": {
+    "en": "Bulwark of Lost Seasons",
+    "zh": "失落季节壁垒",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278217": {
+    "en": "Wyr'raendor, the Rotcleaver",
+    "zh": "腐朽裂斧·维拉恩多",
+    "category": "weapon",
+    "boss": "Ancient of Decay"
+  },
+  "278236": {
+    "en": "Robe of Withered Boughs",
+    "zh": "枯枝法袍",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278237": {
+    "en": "Mask of Festering Madness",
+    "zh": "溃烂狂乱面具",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278238": {
+    "en": "Thornrot Treads",
+    "zh": "腐棘长靴",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278239": {
+    "en": "Grips of Fading Life",
+    "zh": "凋零生命护手",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278240": {
+    "en": "Rootbound Girdle",
+    "zh": "根缚束带",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278247": {
+    "en": "Hood of Twisted Renewal",
+    "zh": "扭曲重生兜帽",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278248": {
+    "en": "Leggings of Forgotten Duty",
+    "zh": "遗忘职责护腿",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278250": {
+    "en": "Sporebloom Bracers",
+    "zh": "孢绽护腕",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278251": {
+    "en": "Blightbark Hauberk",
+    "zh": "枯皮锁甲",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278253": {
+    "en": "Fallen Grove Sabatons",
+    "zh": "陨林马靴",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278270": {
+    "en": "Decayer's Drape",
+    "zh": "腐朽者披风",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278271": {
+    "en": "Seed of Unreason",
+    "zh": "荒谬之种",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278497": {
+    "en": "Cord of Ancient Burden",
+    "zh": "远古重负腰带",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278511": {
+    "en": "Kaldorei Resistance Leggings",
+    "zh": "卡多雷抗争护腿",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "279484": {
+    "en": "Shawl of the Seventh Vision",
+    "zh": "第七幻象披巾",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "279485": {
+    "en": "Gloves of Unbound Thought",
+    "zh": "无拘思绪手套",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "279486": {
+    "en": "Dynastic Breastplate",
+    "zh": "王朝胸甲",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "272403": {
+    "en": "Valiant's Waistguard",
+    "zh": "英勇护腰",
+    "category": "other",
+    "boss": "Ancient of Decay"
+  },
+  "278218": {
+    "en": "Rumination",
+    "zh": "沉思之刃",
+    "category": "weapon",
+    "boss": "Time-Lost Battalion"
+  },
+  "278254": {
+    "en": "Footwraps of the Fallen Watch",
+    "zh": "陨落守望裹足",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278256": {
+    "en": "Belt of Endless Marches",
+    "zh": "无尽行军腰带",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278257": {
+    "en": "Spiritbound Wristguards",
+    "zh": "缚灵护腕",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278258": {
+    "en": "Greathelm of the Colossus",
+    "zh": "巨像巨盔",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278259": {
+    "en": "Phantom Commander Cloak",
+    "zh": "幻影指挥官披风",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278260": {
+    "en": "Wraithfang Knives",
+    "zh": "怨牙飞刀",
+    "category": "weapon",
+    "boss": "Time-Lost Battalion"
+  },
+  "278264": {
+    "en": "Vaelorian's Clutches",
+    "zh": "瓦洛里安之握",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278266": {
+    "en": "Legionstriders",
+    "zh": "军团行者长靴",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278267": {
+    "en": "Legguards of the Last Stand",
+    "zh": "背水一战腿铠",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278269": {
+    "en": "Basaltus' Seal",
+    "zh": "巴萨尔图斯印戒",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278520": {
+    "en": "Moonscribe Trousers",
+    "zh": "月铭长裤",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278526": {
+    "en": "Pauldrons of Zin-Azshari",
+    "zh": "辛艾萨莉肩铠",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "279489": {
+    "en": "Starcaller Cord",
+    "zh": "唤星者腰带",
+    "category": "other",
+    "boss": "Time-Lost Battalion"
+  },
+  "278219": {
+    "en": "Featherstorm Longbow",
+    "zh": "羽暴长弓",
+    "category": "weapon",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278220": {
+    "en": "Stormwraith's Talon",
+    "zh": "风暴怨灵之爪",
+    "category": "weapon",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278272": {
+    "en": "Belt of Restorative Gales",
+    "zh": "复苏狂风腰带",
+    "category": "other",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278273": {
+    "en": "Roostkeeper's Visage",
+    "zh": "栖巢守护者面甲",
+    "category": "other",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278275": {
+    "en": "Cuirass of the Broken Oath",
+    "zh": "破誓胸铠",
+    "category": "other",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278278": {
+    "en": "Libram of the Wild Sky",
+    "zh": "狂野长空圣契",
+    "category": "other",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278280": {
+    "en": "Tempestwing Circlet",
+    "zh": "风暴之翼头环",
+    "category": "other",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278294": {
+    "en": "Dusksong Dungarees",
+    "zh": "暮歌工装裤",
+    "category": "other",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278546": {
+    "en": "Shockseed Amulet",
+    "zh": "震荡之种护符",
+    "category": "other",
+    "boss": "Sylvestris Dusksong"
+  },
+  "18203": {
+    "en": "Eskhandar's Right Claw",
+    "zh": "艾斯卡达尔的右爪",
+    "category": "weapon",
+    "boss": "Sylvestris Dusksong"
+  },
+  "278226": {
+    "en": "Wand of Forgotten Wails",
+    "zh": "遗忘哀嚎魔杖",
+    "category": "weapon",
+    "boss": "Old Gloomlurker"
+  },
+  "278227": {
+    "en": "Dreadmire Hatchet",
+    "zh": "恐泥手斧",
+    "category": "weapon",
+    "boss": "Old Gloomlurker"
+  },
+  "278413": {
+    "en": "Mirewoven Mitts",
+    "zh": "泥织手套",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278414": {
+    "en": "Miststalker Leggings",
+    "zh": "迷雾潜行者护腿",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278416": {
+    "en": "Belt of Faded Steps",
+    "zh": "消逝步伐腰带",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278417": {
+    "en": "Helm of the Murkwatch",
+    "zh": "暗沼守望头盔",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278418": {
+    "en": "Suffocating Gauntlets",
+    "zh": "窒息护手",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278419": {
+    "en": "Old Gloomlurker Eye",
+    "zh": "老暮暗潜伏者之眼",
+    "category": "trinket",
+    "boss": "Old Gloomlurker"
+  },
+  "278420": {
+    "en": "Robe of Unseen Whispers",
+    "zh": "无形低语法袍",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278421": {
+    "en": "Spaulders of Lost Paths",
+    "zh": "迷途肩甲",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278422": {
+    "en": "Gloomhide Chestguard",
+    "zh": "幽暗毛皮胸甲",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278424": {
+    "en": "Girdle of the Drowned",
+    "zh": "溺亡者束带",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278425": {
+    "en": "Patient Terror Pauldrons",
+    "zh": "静候恐惧肩铠",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278426": {
+    "en": "Gloomrunner's Ring",
+    "zh": "暗行者之戒",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278503": {
+    "en": "Boots of Hidden Tracks",
+    "zh": "隐迹长靴",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278508": {
+    "en": "Last Seer's Handwraps",
+    "zh": "末代先知裹手",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278510": {
+    "en": "Thunderwake Handguards",
+    "zh": "雷迹护手",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278514": {
+    "en": "Shroud of Bygone Thrones",
+    "zh": "逝去王座裹布",
+    "category": "other",
+    "boss": "Old Gloomlurker"
+  },
+  "278228": {
+    "en": "Halberd of Regret",
+    "zh": "悔恨长戟",
+    "category": "weapon",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278428": {
+    "en": "Cincture of Possession",
+    "zh": "附身束带",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278431": {
+    "en": "Pauldrons of the Hollow God",
+    "zh": "空虚之神肩铠",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278432": {
+    "en": "Helm of the Empty Vessel",
+    "zh": "空壳头盔",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278434": {
+    "en": "Specterskin Bracers",
+    "zh": "幽皮护腕",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278435": {
+    "en": "Bands of the Abyss",
+    "zh": "深渊护腕",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278436": {
+    "en": "Leggings of Borrowed Flesh",
+    "zh": "借躯护腿",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278439": {
+    "en": "Monolith Sabatons",
+    "zh": "巨石马靴",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278442": {
+    "en": "Sunken Spaulders",
+    "zh": "沉沦肩甲",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278504": {
+    "en": "Gharalis' Nightmare",
+    "zh": "加拉里斯的梦魇",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278545": {
+    "en": "Dawnbloom Bracers",
+    "zh": "晨绽护腕",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "279491": {
+    "en": "Stagspeaker Sash",
+    "zh": "鹿语者腰带",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "279492": {
+    "en": "Boots of Gentle Rain",
+    "zh": "细雨长靴",
+    "category": "other",
+    "boss": "Gharalis the Abyssal"
+  },
+  "280206": {
+    "en": "Abysswalker Greathammer",
+    "zh": "深渊行者巨锤",
+    "category": "weapon",
+    "boss": "Gharalis the Abyssal"
+  },
+  "278229": {
+    "en": "Soulrip Staff",
+    "zh": "噬魂法杖",
+    "category": "weapon",
+    "boss": "Kathris the Haunted"
+  },
+  "278445": {
+    "en": "Vambraces of Bound Spirit",
+    "zh": "缚灵臂甲",
+    "category": "other",
+    "boss": "Kathris the Haunted"
+  },
+  "278449": {
+    "en": "Tunic of the Restless",
+    "zh": "躁动外衣",
+    "category": "other",
+    "boss": "Kathris the Haunted"
+  },
+  "278450": {
+    "en": "Phantomspeaker Mask",
+    "zh": "幻语者面具",
+    "category": "other",
+    "boss": "Kathris the Haunted"
+  },
+  "278453": {
+    "en": "Whisperchain Amulet",
+    "zh": "低语锁链护符",
+    "category": "other",
+    "boss": "Kathris the Haunted"
+  },
+  "279028": {
+    "en": "Corrupted Pauldrons of the Warden",
+    "zh": "守望者的腐化肩铠 (T1)",
+    "category": "other",
+    "boss": "Kathris the Haunted"
+  },
+  "279029": {
+    "en": "Corrupted Pauldrons of the Sentinel",
+    "zh": "哨兵的腐化肩铠 (T1)",
+    "category": "other",
+    "boss": "Kathris the Haunted"
+  },
+  "279030": {
+    "en": "Corrupted Pauldrons of the Harbinger",
+    "zh": "先驱的腐化肩铠 (T1)",
+    "category": "other",
+    "boss": "Kathris the Haunted"
+  },
+  "278221": {
+    "en": "Eventide Blade",
+    "zh": "暮潮之刃",
+    "category": "weapon",
+    "boss": "Anara Chillwind"
+  },
+  "278299": {
+    "en": "Robe of Veiled Stars",
+    "zh": "蔽星法袍",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278300": {
+    "en": "Astral Bindings",
+    "zh": "星界护腕",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278301": {
+    "en": "Phasewalkers",
+    "zh": "相位行者长靴",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278302": {
+    "en": "Crown of the Crescent Hunt",
+    "zh": "新月狩猎之冠",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278303": {
+    "en": "Shattering Star Girdle",
+    "zh": "碎星束带",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278304": {
+    "en": "Prism of Duality",
+    "zh": "二元棱镜",
+    "category": "trinket",
+    "boss": "Anara Chillwind"
+  },
+  "278305": {
+    "en": "Wand of Pale Light",
+    "zh": "苍白微光魔杖",
+    "category": "weapon",
+    "boss": "Anara Chillwind"
+  },
+  "278306": {
+    "en": "Moonstep Slippers",
+    "zh": "月步便鞋",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278307": {
+    "en": "Starshaper Vestments",
+    "zh": "塑星法衣",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278309": {
+    "en": "Starfall Leggings",
+    "zh": "星落护腿",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278310": {
+    "en": "Gauntlets of Lunar Resolve",
+    "zh": "月之决意护手",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278311": {
+    "en": "Ring of Last Light",
+    "zh": "余晖之戒",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278524": {
+    "en": "Moon Guard Warhelm",
+    "zh": "月卫战盔",
+    "category": "other",
+    "boss": "Anara Chillwind"
+  },
+  "278312": {
+    "en": "Frozen Shoulderpads",
+    "zh": "冰封护肩",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278313": {
+    "en": "Cowl of Winter's Grace",
+    "zh": "凛冬恩典风帽",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278317": {
+    "en": "Shroud of Vitality",
+    "zh": "活力披风",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278318": {
+    "en": "Headdress of Enduring Faith",
+    "zh": "坚贞信仰头饰",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278319": {
+    "en": "Leggings of the White Summit",
+    "zh": "雪峰护腿",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278320": {
+    "en": "Waistband of Ala'ro",
+    "zh": "阿拉罗腰带",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278480": {
+    "en": "Foreststalker Treads",
+    "zh": "林地潜行者长靴",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278541": {
+    "en": "Vest of Unshackled Beasts",
+    "zh": "无拘野兽外衣",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278542": {
+    "en": "Dreamsap Wristguards",
+    "zh": "梦液护腕",
+    "category": "other",
+    "boss": "Elder Minderel"
+  },
+  "278389": {
+    "en": "Wildweave Pants",
+    "zh": "野织长裤",
+    "category": "other",
+    "boss": "Tracker Stillwind"
+  },
+  "278390": {
+    "en": "Godhunter Grips",
+    "zh": "猎神护手",
+    "category": "other",
+    "boss": "Tracker Stillwind"
+  },
+  "278412": {
+    "en": "Cloak of the Unerring",
+    "zh": "精准披风",
+    "category": "other",
+    "boss": "Tracker Stillwind"
+  },
+  "279040": {
+    "en": "Corrupted Boots of the Warden",
+    "zh": "守望者的腐化鞋子 (T1)",
+    "category": "other",
+    "boss": "Tracker Stillwind"
+  },
+  "279041": {
+    "en": "Corrupted Boots of the Sentinel",
+    "zh": "哨兵的腐化鞋子 (T1)",
+    "category": "other",
+    "boss": "Tracker Stillwind"
+  },
+  "279042": {
+    "en": "Corrupted Boots of the Harbinger",
+    "zh": "先驱的腐化鞋子 (T1)",
+    "category": "other",
+    "boss": "Tracker Stillwind"
+  },
+  "16665": {
+    "en": "Tome of Tranquilizing Shot",
+    "zh": "秘典：宁神射击",
+    "category": "other",
+    "boss": "Tracker Stillwind"
+  },
+  "278443": {
+    "en": "Leggings of Ancient Council",
+    "zh": "远古议会护腿",
+    "category": "other",
+    "boss": "Council of Thorns"
+  },
+  "278447": {
+    "en": "Sacred Glade Talwar",
+    "zh": "圣林弯刀",
+    "category": "weapon",
+    "boss": "Council of Thorns"
+  },
+  "278456": {
+    "en": "Rootbinder's Boots",
+    "zh": "缚根者长靴",
+    "category": "other",
+    "boss": "Council of Thorns"
+  },
+  "266151": {
+    "en": "Twisted Bough of the World Tree",
+    "zh": "世界之树扭曲枝干 (橙杖起始)",
+    "category": "legendary",
+    "boss": "Nythus the Dreambound"
+  },
+  "278394": {
+    "en": "Drake Root Pauldrons",
+    "zh": "龙根肩铠",
+    "category": "other",
+    "boss": "Nythus the Dreambound"
+  },
+  "278405": {
+    "en": "Despair's End",
+    "zh": "绝望之终",
+    "category": "other",
+    "boss": "Nythus the Dreambound"
+  },
+  "278429": {
+    "en": "Dreambound Husk",
+    "zh": "缚梦甲壳",
+    "category": "other",
+    "boss": "Nythus the Dreambound"
+  },
+  "278464": {
+    "en": "Gloves of Bitter Service",
+    "zh": "苦役手套",
+    "category": "other",
+    "boss": "Nythus the Dreambound"
+  },
+  "278473": {
+    "en": "Sky-Shorn Bracers",
+    "zh": "裂空护腕",
+    "category": "other",
+    "boss": "Nythus the Dreambound"
+  },
+  "278475": {
+    "en": "Gorget of Remorse",
+    "zh": "悔恨颈甲",
+    "category": "other",
+    "boss": "Nythus the Dreambound"
+  },
+  "278477": {
+    "en": "Sorlandris, Branch of a Thousand Shapes",
+    "zh": "千形之枝·索兰德里斯",
+    "category": "weapon",
+    "boss": "The Wild King"
+  },
+  "279024": {
+    "en": "Corrupted Chestguard of the Warden",
+    "zh": "守望者的腐化胸甲 (T1)",
+    "category": "other",
+    "boss": "The Wild King"
+  },
+  "279025": {
+    "en": "Corrupted Chestguard of the Sentinel",
+    "zh": "哨兵的腐化胸甲 (T1)",
+    "category": "other",
+    "boss": "The Wild King"
+  },
+  "279026": {
+    "en": "Corrupted Chestguard of the Harbinger",
+    "zh": "先驱的腐化胸甲 (T1)",
+    "category": "other",
+    "boss": "The Wild King"
+  },
+  "280213": {
+    "en": "Darkened Apotheosis Signet",
+    "zh": "暗化升格印戒",
+    "category": "other",
+    "boss": "The Wild King"
+  },
+  "291869": {
+    "en": "Wild God's Blessing",
+    "zh": "荒野之神的祝福",
+    "category": "trinket",
+    "boss": "The Wild King"
+  }
+};
+
+    const BASE_PRIO = { 1: 16, 2: 9, 3: 4 };
+    const LEGENDARY_PENALTY = 7;
+
+    // =========================================================================
+    // 2. Built-in Realistic Mock Data (Matches uploaded SoftRes CSV + Addon format)
+    // =========================================================================
+    const MOCK_RAW = {
+      Slot1: [
+        { 'Item Name': 'Robe of Withered Boughs', 'Item ID': '278236', From: 'Ancient of Decay', 'Raider Name': 'Healess Fufu', 'Raider Class': 'Priest', 'Raider Spec': 'Discipline', Date: '2026-12-16 05:01:56' },
+        { 'Item Name': '枯枝法袍', 'Item ID': '278236', From: '腐朽古树', 'Raider Name': 'Mia Just', 'Raider Class': 'Priest', 'Raider Spec': 'Holy', Date: '2026-12-16 05:12:10' },
+        { 'Item Name': 'Robe of Withered Boughs', 'Item ID': '278236', From: 'Ancient of Decay', 'Raider Name': 'Uuki Nicholas', 'Raider Class': 'Druid', 'Raider Spec': 'Restoration', Date: '2026-12-16 05:18:40' },
+        { 'Item Name': 'Soulrip Staff', 'Item ID': '278301', From: 'Kathris the Haunted', 'Raider Name': 'Lao Wang', 'Raider Class': 'Mage', 'Raider Spec': 'Frost', Date: '2026-12-16 06:00:00' },
+        { 'Item Name': '噬魂法杖', 'Item ID': '278301', From: 'Kathris the Haunted', 'Raider Name': 'Xiao Zhang', 'Raider Class': 'Warlock', 'Raider Spec': 'Destruction', Date: '2026-12-16 06:05:22' },
+        { 'Item Name': "Wyr'raendor, the Rotcleaver", 'Item ID': '278302', From: 'Ancient of Decay', 'Raider Name': 'Xiao Li', 'Raider Class': 'Warrior', 'Raider Spec': 'Fury', Date: '2026-12-16 06:11:00' },
+        { 'Item Name': "Bandalar's Grasp", 'Item ID': '278305', From: 'Bandalar', 'Raider Name': 'Ah Ming', 'Raider Class': 'Shaman', 'Raider Spec': 'Restoration', Date: '2026-12-16 06:20:00' }
+      ],
+      Slot2: [
+        { 'Item Name': 'Prism of Duality', 'Item ID': '278401', From: 'Anara Chillwind', 'Raider Name': 'Lao Wang', 'Raider Class': 'Mage', 'Raider Spec': 'Frost', Date: '2026-12-16 06:01:00' },
+        { 'Item Name': '二元棱镜', 'Item ID': '278401', From: 'Anara Chillwind', 'Raider Name': 'Xiao Zhang', 'Raider Class': 'Warlock', 'Raider Spec': 'Destruction', Date: '2026-12-16 06:06:00' },
+        { 'Item Name': "Bandalar's Grasp", 'Item ID': '278305', From: 'Bandalar', 'Raider Name': 'Healess Fufu', 'Raider Class': 'Priest', 'Raider Spec': 'Discipline', Date: '2026-12-16 05:02:15' },
+        { 'Item Name': 'Seed of Eternity', 'Item ID': '278402', From: 'Bandalar', 'Raider Name': 'Mia Just', 'Raider Class': 'Priest', 'Raider Spec': 'Holy', Date: '2026-12-16 05:14:00' },
+        { 'Item Name': 'Starbreaker Gauntlets', 'Item ID': '278496', From: 'Bandalar', 'Raider Name': 'Xiao Li', 'Raider Class': 'Warrior', 'Raider Spec': 'Fury', Date: '2026-12-16 06:12:00' },
+        { 'Item Name': 'Soulrip Staff', 'Item ID': '278301', From: 'Kathris the Haunted', 'Raider Name': 'Ah Ming', 'Raider Class': 'Shaman', 'Raider Spec': 'Restoration', Date: '2026-12-16 06:21:00' }
+      ],
+      Slot3: [
+        { 'Item Name': 'Shackles of Lost Sisters', 'Item ID': '278497', From: 'Kathris the Haunted', 'Raider Name': 'Healess Fufu', 'Raider Class': 'Priest', 'Raider Spec': 'Discipline', Date: '2026-12-16 05:03:00' },
+        { 'Item Name': 'Shackles of Lost Sisters', 'Item ID': '278497', From: 'Kathris the Haunted', 'Raider Name': 'Mia Just', 'Raider Class': 'Priest', 'Raider Spec': 'Holy', Date: '2026-12-16 05:15:00' },
+        { 'Item Name': 'Corrupted Chestguard of the Warden', 'Item ID': '278501', From: 'The Wild King', 'Raider Name': 'Lao Wang', 'Raider Class': 'Mage', 'Raider Spec': 'Frost', Date: '2026-12-16 06:02:00' },
+        { 'Item Name': "Gloomrunner's Ring", 'Item ID': '278505', From: 'Old Gloomlurker', 'Raider Name': 'Xiao Li', 'Raider Class': 'Warrior', 'Raider Spec': 'Fury', Date: '2026-12-16 06:13:00' },
+        { 'Item Name': 'Prism of Duality', 'Item ID': '278401', From: 'Anara Chillwind', 'Raider Name': 'Uuki Nicholas', 'Raider Class': 'Druid', 'Raider Spec': 'Restoration', Date: '2026-12-16 05:20:00' }
+      ],
+      Attendance: [
+        { Date: '2026-12-03', 'Raider Name': 'Healess Fufu', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-04', 'Raider Name': 'Healess Fufu', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-10', 'Raider Name': 'Healess Fufu', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-11', 'Raider Name': 'Healess Fufu', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-03', 'Raider Name': 'Mia Just', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-04', 'Raider Name': 'Mia Just', Status: 'Bench', Points: '0.5', Note: '保留CD替补' },
+        { Date: '2026-12-10', 'Raider Name': 'Mia Just', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-11', 'Raider Name': 'Mia Just', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-03', 'Raider Name': 'Uuki Nicholas', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-04', 'Raider Name': 'Uuki Nicholas', Status: 'Penalty', Points: '0', Note: '未按要求使用Consumables' },
+        { Date: '2026-12-10', 'Raider Name': 'Uuki Nicholas', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-03', 'Raider Name': 'Lao Wang', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-04', 'Raider Name': 'Lao Wang', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-10', 'Raider Name': 'Lao Wang', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-11', 'Raider Name': 'Lao Wang', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-10', 'Raider Name': 'Xiao Zhang', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-11', 'Raider Name': 'Xiao Zhang', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-03', 'Raider Name': 'Xiao Li', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-04', 'Raider Name': 'Xiao Li', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-10', 'Raider Name': 'Xiao Li', Status: 'Bench', Points: '0.5', Note: '保留CD替补' },
+        { Date: '2026-12-03', 'Raider Name': 'Ah Ming', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-04', 'Raider Name': 'Ah Ming', Status: 'Normal', Points: '0.5', Note: '' },
+        { Date: '2026-12-10', 'Raider Name': 'Ah Ming', Status: 'Normal', Points: '0.5', Note: '' }
+      ],
+      LootHistory: [
+        { Date: '2026-12-10', 'Item ID': '278236', 'Item Name': 'Robe of Withered Boughs', 'Raider Name': 'Healess Fufu', Note: 'Prio List 正常拾取' },
+        { Date: '2026-12-11', 'Item ID': '278229', 'Item Name': 'Soulrip Staff', 'Raider Name': 'Lao Wang', Note: 'Prio List 正常拾取' }
+      ],
+      Legendary: [
+        { 'Raider Name': 'Healess Fufu', 'Legendary Item': 'Taldramir, the Whispering Wood', Active: 'TRUE', Order: '1', Note: '已开始拾取，武器槽 -7' },
+        { 'Raider Name': 'Mia Just', 'Legendary Item': 'Taldramir, the Whispering Wood', Active: 'FALSE', Order: '2', Note: '未开始拾取不扣分' },
+        { 'Raider Name': 'Uuki Nicholas', 'Legendary Item': 'Taldramir, the Whispering Wood', Active: 'FALSE', Order: '3', Note: '未开始拾取不扣分' }
+      ],
+      ItemDict: []
+    };
+
+    // =========================================================================
+    // 3. App State & CSV Parser
+    // =========================================================================
+    const app = {
+      mode: 'mock',
+      sheetId: '',
+      itemDict: {},
+      raiders: new Map(), // key: lowerName -> { name, cls, spec, slots: {1,2,3}, att: {total, normal, bench, penalty}, activeLegendary }
+      items: new Map(),   // key: itemId -> { id, en, zh, boss, category, contenders: [] }
+      lootHistory: [],    // [{ date, itemId, itemName, raiderName, slot, note }]
+      lootedSet: new Map(), // key: `${itemId}|${lowerRaider}` -> history record
+      violations: [],
+      selectedItemId: null,
+      rollResults: null
+    };
+
+    function normKey(s) {
+      return String(s || '').trim().toLowerCase();
+    }
+
+    function fmtNum(n) {
+      const r = Math.round(Number(n || 0) * 10) / 10;
+      return Number.isInteger(r) ? String(r) : r.toFixed(1);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function hasCJK(str) {
+      return /[\u4e00-\u9fff]/.test(String(str || ''));
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field.trim());
+            field = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(field.trim());
+            rows.push(row);
+            row = [];
+            field = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(field.trim());
+            rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field.trim());
+        rows.push(row);
+      }
+      if (rows.length < 2) return [];
+      const headers = rows[0].map(h => h.replace(/^\uFEFF/, '').trim());
+      return rows.slice(1)
+        .filter(r => r.some(cell => cell !== ''))
+        .map(r => {
+          const obj = {};
+          headers.forEach((h, idx) => { obj[h] = r[idx] !== undefined ? r[idx] : ''; });
+          return obj;
+        });
+    }
+
+    function getCol(row, candidates) {
+      for (const c of candidates) {
+        if (row[c] !== undefined && row[c] !== '') return row[c];
+        const foundKey = Object.keys(row).find(k => k.toLowerCase() === c.toLowerCase());
+        if (foundKey && row[foundKey] !== '') return row[foundKey];
+      }
+      return '';
+    }
+
+    // =========================================================================
+    // 4. Data Model Normalization & Priority Computation
+    // =========================================================================
+    function buildModel(raw) {
+      // 1. Merge ItemDict
+      app.itemDict = {};
+      Object.entries(DEFAULT_ITEM_DICT).forEach(([id, info]) => {
+        app.itemDict[String(id)] = { ...info };
+      });
+      (raw.ItemDict || []).forEach(r => {
+        const id = String(getCol(r, ['Item ID', 'ItemID', 'ID'])).trim();
+        if (!id) return;
+        app.itemDict[id] = {
+          en: getCol(r, ['Name EN', 'EN', 'English', 'Item Name']) || (app.itemDict[id]?.en || ''),
+          zh: getCol(r, ['Name ZH', 'ZH', 'Chinese', '中文名']) || (app.itemDict[id]?.zh || ''),
+          category: (getCol(r, ['Category', 'Type', '类别']) || app.itemDict[id]?.category || 'other').toLowerCase(),
+          boss: getCol(r, ['Boss', 'From', '来源']) || (app.itemDict[id]?.boss || '')
+        };
+      });
+
+      app.raiders = new Map();
+      app.items = new Map();
+      app.lootHistory = [];
+      app.lootedSet = new Map();
+      app.violations = [];
+
+      const ensureRaider = (name, cls, spec) => {
+        const key = normKey(name);
+        if (!key) return null;
+        if (!app.raiders.has(key)) {
+          app.raiders.set(key, {
+            name: String(name).trim(),
+            cls: cls || '',
+            spec: spec || '',
+            slots: { 1: null, 2: null, 3: null },
+            att: { total: 0, normal: 0, bench: 0, penalty: 0 },
+            activeLegendary: false,
+            legendaryItem: ''
+          });
+        }
+        const r = app.raiders.get(key);
+        if (cls && !r.cls) r.cls = cls;
+        if (spec && !r.spec) r.spec = spec;
+        return r;
+      };
+
+      const ensureItem = (itemId, rawName, rawBoss) => {
+        const id = String(itemId || '').trim();
+        if (!id) return null;
+        const dict = app.itemDict[id] || {};
+        if (!app.items.has(id)) {
+          app.items.set(id, {
+            id,
+            en: dict.en || (!hasCJK(rawName) ? rawName : ''),
+            zh: dict.zh || (hasCJK(rawName) ? rawName : ''),
+            fallbackName: rawName || `Item #${id}`,
+            boss: dict.boss || (!hasCJK(rawBoss) ? rawBoss : '') || rawBoss || 'Hyjal Summit',
+            category: dict.category || 'other',
+            contenders: []
+          });
+        } else {
+          const it = app.items.get(id);
+          if (!it.en && rawName && !hasCJK(rawName)) it.en = rawName;
+          if (!it.zh && rawName && hasCJK(rawName)) it.zh = rawName;
+        }
+        return app.items.get(id);
+      };
+
+      // 2. Parse Attendance Log (Date, Raider Name, Status, Points, Note)
+      (raw.Attendance || []).forEach(r => {
+        const name = getCol(r, ['Raider Name', 'Name', 'Player', 'Character']);
+        if (!name) return;
+        const raider = ensureRaider(name, '', '');
+        const statusRaw = getCol(r, ['Status', 'Type']).toLowerCase();
+        const ptsRaw = getCol(r, ['Points', 'Prio', 'Score']);
+        let pts = ptsRaw !== '' ? parseFloat(ptsRaw) : NaN;
+        if (Number.isNaN(pts)) {
+          if (statusRaw.includes('pen') || statusRaw.includes('扣')) pts = 0;
+          else pts = 0.5;
+        }
+        raider.att.total = Math.round((raider.att.total + pts) * 10) / 10;
+        if (statusRaw.includes('bench') || statusRaw.includes('替补')) raider.att.bench += 1;
+        else if (statusRaw.includes('pen') || statusRaw.includes('扣') || pts === 0) raider.att.penalty += 1;
+        else raider.att.normal += 1;
+      });
+
+      // 3. Parse Legendary Active Status (only Active=TRUE incurs -7 on weapons)
+      (raw.Legendary || []).forEach(r => {
+        const name = getCol(r, ['Raider Name', 'Name', 'Player']);
+        if (!name) return;
+        const raider = ensureRaider(name, '', '');
+        const activeStr = String(getCol(r, ['Active', 'Started', 'Looting', '生效'])).trim().toLowerCase();
+        if (activeStr === 'true' || activeStr === '1' || activeStr === 'yes' || activeStr === '是') {
+          raider.activeLegendary = true;
+          raider.legendaryItem = getCol(r, ['Legendary Item', 'Item']) || 'Legendary';
+        }
+      });
+
+      // 4. Parse LootHistory (Date, Item ID, Item Name, Raider Name, Slot, Note)
+      (raw.LootHistory || []).forEach(r => {
+        const itemId = String(getCol(r, ['Item ID', 'ItemID', 'ID'])).trim();
+        const raiderName = String(getCol(r, ['Raider Name', 'Name', 'Player'])).trim();
+        if (!itemId || !raiderName) return;
+        const itemName = getCol(r, ['Item Name', 'Item']);
+        ensureItem(itemId, itemName, '');
+        const rec = {
+          date: getCol(r, ['Date', '日期']) || '',
+          itemId,
+          itemName: itemName || (app.itemDict[itemId]?.en || `Item #${itemId}`),
+          raiderName,
+          slot: getCol(r, ['Slot', '槽位']) || '',
+          note: getCol(r, ['Note', '备注']) || ''
+        };
+        app.lootHistory.push(rec);
+        app.lootedSet.set(`${itemId}|${normKey(raiderName)}`, rec);
+      });
+
+      // 5. Parse Slot1 / Slot2 / Slot3 SoftRes CSVs
+      [1, 2, 3].forEach(slotNum => {
+        const rows = raw[`Slot${slotNum}`] || [];
+        rows.forEach(r => {
+          const raiderName = getCol(r, ['Raider Name', 'Name', 'Player', 'Character']);
+          const itemId = String(getCol(r, ['Item ID', 'ItemID', 'ID'])).trim();
+          const itemName = getCol(r, ['Item Name', 'Item']);
+          const boss = getCol(r, ['From', 'Boss']);
+          const cls = getCol(r, ['Raider Class', 'Class']);
+          const spec = getCol(r, ['Raider Spec', 'Spec']);
+          if (!raiderName || !itemId) return;
+
+          const raider = ensureRaider(raiderName, cls, spec);
+          const item = ensureItem(itemId, itemName, boss);
+          const lootRec = app.lootedSet.get(`${itemId}|${normKey(raiderName)}`) || null;
+
+          const base = BASE_PRIO[slotNum];
+          const bonus = raider.att.total;
+          const legPen = (item.category === 'weapon' && raider.activeLegendary) ? LEGENDARY_PENALTY : 0;
+          const total = Math.round((base + bonus - legPen) * 10) / 10;
+
+          const slotObj = {
+            slotNum,
+            itemId,
+            base,
+            bonus,
+            legPen,
+            total,
+            looted: !!lootRec,
+            lootRec
+          };
+
+          raider.slots[slotNum] = slotObj;
+          item.contenders.push({
+            raiderName: raider.name,
+            cls: raider.cls,
+            spec: raider.spec,
+            att: raider.att,
+            activeLegendary: raider.activeLegendary,
+            ...slotObj
+          });
+        });
+      });
+
+      // 6. Compliance Audit (max 1 weapon, max 1 trinket, no duplicates)
+      app.raiders.forEach(r => {
+        const filled = [r.slots[1], r.slots[2], r.slots[3]].filter(Boolean);
+        if (filled.length === 0) return;
+        const ids = filled.map(s => s.itemId);
+        if (new Set(ids).size < ids.length) {
+          app.violations.push(`${r.name}：存在重复填写同一 Item ID`);
+        }
+        const weapons = filled.filter(s => (app.items.get(s.itemId)?.category) === 'weapon').length;
+        const trinkets = filled.filter(s => (app.items.get(s.itemId)?.category) === 'trinket').length;
+        if (weapons > 1) app.violations.push(`${r.name}：填写了 ${weapons} 件武器（上限 1 件）`);
+        if (trinkets > 1) app.violations.push(`${r.name}：填写了 ${trinkets} 个饰品（上限 1 个）`);
+      });
+
+      // Default selected item
+      const itemArr = Array.from(app.items.values());
+      if (!app.selectedItemId || !app.items.has(app.selectedItemId)) {
+        app.selectedItemId = itemArr.length > 0 ? itemArr[0].id : null;
+      }
+
+      renderAll();
+    }
+
+    function itemDisplayNames(item) {
+      const zh = item.zh || '';
+      const en = item.en || '';
+      if (zh && en) return { primary: zh, secondary: en, full: `${zh} / ${en}` };
+      return { primary: zh || en || item.fallbackName, secondary: '', full: zh || en || item.fallbackName };
+    }
+
+    function catBadgeHtml(cat) {
+      if (cat === 'weapon') return '<span class="rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">武器</span>';
+      if (cat === 'trinket') return '<span class="rounded bg-purple-500/20 border border-purple-500/40 px-1.5 py-0.5 text-[10px] font-bold text-purple-300">饰品</span>';
+      if (cat === 'legendary') return '<span class="rounded bg-orange-500/20 border border-orange-500/40 px-1.5 py-0.5 text-[10px] font-bold text-orange-300">橙武</span>';
+      return '<span class="rounded bg-sky-500/15 border border-sky-500/35 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">其他</span>';
+    }
+
+    // =========================================================================
+    // 5. Render Functions
+    // =========================================================================
+    function renderAll() {
+      // KPIs
+      document.getElementById('kpi-members').textContent = String(app.raiders.size);
+      document.getElementById('kpi-looted').textContent = String(app.lootHistory.length);
+      const vEl = document.getElementById('kpi-violations');
+      const auditBanner = document.getElementById('audit-banner');
+      if (app.violations.length === 0) {
+        vEl.textContent = '全部合规';
+        vEl.className = 'mt-1 text-xl font-extrabold font-mono text-emerald-400';
+        auditBanner.classList.add('hidden');
+      } else {
+        vEl.textContent = `${app.violations.length} 项异常`;
+        vEl.className = 'mt-1 text-xl font-extrabold font-mono text-rose-400';
+        auditBanner.classList.remove('hidden');
+        document.getElementById('audit-list').innerHTML = app.violations.map(v => `<li>${v}</li>`).join('');
+      }
+
+      // Boss Filter options
+      const bossSel = document.getElementById('lookup-boss-filter');
+      const prevBoss = bossSel.value;
+      const bosses = Array.from(new Set(Array.from(app.items.values()).map(i => i.boss).filter(Boolean))).sort();
+      bossSel.innerHTML = '<option value="">全部 Boss</option>' + bosses.map(b => `<option value="${b}">${b}</option>`).join('');
+      bossSel.value = bosses.includes(prevBoss) ? prevBoss : '';
+
+      renderLookupList();
+      renderLookupDetail();
+      renderRoster();
+      renderHistory();
+    }
+
+    function renderLookupList() {
+      const q = document.getElementById('lookup-search').value.trim().toLowerCase();
+      const bossFilter = document.getElementById('lookup-boss-filter').value;
+
+      const list = Array.from(app.items.values())
+        .filter(it => it.contenders.length > 0)
+        .filter(it => !bossFilter || it.boss === bossFilter)
+        .filter(it => {
+          if (!q) return true;
+          return it.id.includes(q) || (it.en || '').toLowerCase().includes(q) || (it.zh || '').toLowerCase().includes(q) || (it.boss || '').toLowerCase().includes(q);
+        })
+        .sort((a, b) => {
+          const activeA = a.contenders.filter(c => !c.looted).length;
+          const activeB = b.contenders.filter(c => !c.looted).length;
+          return activeB - activeA || a.id.localeCompare(b.id);
+        });
+
+      document.getElementById('lookup-item-count').textContent = `${list.length} 件`;
+
+      const container = document.getElementById('lookup-item-list');
+      if (list.length === 0) {
+        container.innerHTML = '<div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400 text-center">没有匹配的装备</div>';
+        return;
+      }
+
+      if (!list.some(i => i.id === app.selectedItemId)) {
+        app.selectedItemId = list[0].id;
+      }
+
+      container.innerHTML = list.map(it => {
+        const activeCnt = it.contenders.filter(c => !c.looted).length;
+        const lootedCnt = it.contenders.length - activeCnt;
+        const names = itemDisplayNames(it);
+        const isSel = it.id === app.selectedItemId;
+        return `
+          <button type="button" data-select-item="${it.id}" class="w-full text-left rounded-xl border px-3 py-2.5 transition ${isSel ? 'border-emerald-500/60 bg-emerald-500/15' : 'border-slate-800 bg-slate-900/70 hover:bg-slate-800/70'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${catBadgeHtml(it.category)}
+                <span class="text-xs font-bold text-white truncate">${names.primary}</span>
+              </div>
+              <span class="shrink-0 font-mono text-[11px] font-bold ${activeCnt > 0 ? 'text-emerald-300' : 'text-slate-500'}">${activeCnt} 竞争${lootedCnt > 0 ? ` · ${lootedCnt}已拿` : ''}</span>
+            </div>
+            <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+              <span class="truncate">${names.secondary || ('ID #' + it.id)}</span>
+              <span class="shrink-0 text-[10px] text-slate-500">#${it.id}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-select-item]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          app.selectedItemId = btn.dataset.selectItem;
+          app.rollResults = null;
+          renderLookupList();
+          renderLookupDetail();
+        });
+      });
+    }
+
+    function renderLookupDetail() {
+      const panel = document.getElementById('lookup-detail-panel');
+      const item = app.items.get(app.selectedItemId);
+      if (!item) {
+        panel.innerHTML = '<div class="text-xs text-slate-400 py-10 text-center">请从左侧选择一件装备查看归属判定</div>';
+        return;
+      }
+
+      const names = itemDisplayNames(item);
+      const active = item.contenders.filter(c => !c.looted).sort((a, b) => b.total - a.total);
+      const looted = item.contenders.filter(c => c.looted);
+
+      const headerHtml = `
+        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${catBadgeHtml(item.category)}
+              <a href="https://www.wowhead.com/forever/item=${item.id}" data-wowhead="item=${item.id}&domain=forever" target="_blank" rel="noopener" class="text-base font-extrabold text-purple-300 hover:underline">${names.primary}</a>
+              ${names.secondary ? `<span class="text-xs font-semibold text-slate-300">${names.secondary}</span>` : ''}
+            </div>
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+              <span>Item ID: <strong class="font-mono text-slate-200">${item.id}</strong></span>
+              <span>·</span>
+              <span>Boss: ${item.boss}</span>
+              <span>·</span>
+              <a href="https://foreverchanges.pro/zh-cn/item/${item.id}" target="_blank" rel="noopener" class="text-emerald-400 hover:underline">ForeverChanges 中文 ↗</a>
+              <a href="https://www.wowhead.com/forever/item=${item.id}" target="_blank" rel="noopener" class="text-sky-400 hover:underline">Wowhead ↗</a>
+            </div>
+          </div>
+        </div>
+      `;
+
+      let outcomeHtml = '';
+      if (active.length === 0) {
+        outcomeHtml = `
+          <div class="rounded-xl border border-sky-500/40 bg-sky-500/10 p-4 text-xs text-sky-200">
+            <div class="font-bold text-sm text-sky-300">🎲 当前无人竞争 → 进入 MS &gt; OS</div>
+            <p class="mt-1 text-slate-300">所有填报此装备的团员均已通过 Priority List 拾取，本次掉落直接按主天赋优先（MS &gt; OS）Roll 点分配。</p>
+          </div>
+        `;
+      } else {
+        const maxPrio = active[0].total;
+        const top = active.filter(c => c.total === maxPrio);
+        if (top.length === 1) {
+          const w = top[0];
+          outcomeHtml = `
+            <div class="rounded-xl border border-emerald-500/45 bg-emerald-500/15 p-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-emerald-300">当前唯一最高 Priority</div>
+                <div class="text-base font-extrabold text-white mt-0.5">🏆 ${w.raiderName} 获得（Prio ${fmtNum(w.total)} · Slot ${w.slotNum}）</div>
+              </div>
+              <button type="button" data-copy-award="${w.raiderName}" data-award-slot="Slot${w.slotNum}" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white transition">
+                📋 复制拾取行 (粘贴至 LootHistory)
+              </button>
+            </div>
+          `;
+        } else {
+          let rollHtml = '';
+          if (app.rollResults && app.rollResults.itemId === item.id) {
+            const sorted = [...app.rollResults.rolls].sort((a, b) => b.roll - a.roll);
+            rollHtml = `
+              <div class="mt-2 rounded-lg bg-slate-900/90 border border-amber-500/40 p-2.5 text-xs space-y-1">
+                <div class="font-bold text-amber-300">🎲 模拟 /roll 100 结果：</div>
+                <div class="flex flex-wrap gap-3">
+                  ${sorted.map((r, i) => `<span class="${i === 0 ? 'text-emerald-300 font-bold' : 'text-slate-300'}">${r.name}: ${r.roll}${i === 0 ? ' 🏆' : ''}</span>`).join('')}
+                </div>
+              </div>
+            `;
+          }
+          outcomeHtml = `
+            <div class="rounded-xl border border-amber-500/45 bg-amber-500/15 p-3.5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-semibold text-amber-300">最高 Priority 平局（同为 ${fmtNum(maxPrio)}）</div>
+                  <div class="text-sm font-bold text-white mt-0.5">⚔️ ${top.map(c => c.raiderName).join(' vs ')} 进入 /roll 100</div>
+                </div>
+                <button type="button" id="btn-sim-roll" class="rounded-lg bg-amber-500 hover:bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition">🎲 模拟 Roll 点</button>
+              </div>
+              ${rollHtml}
+            </div>
+          `;
+        }
+      }
+
+      const activeRowsHtml = active.map(c => {
+        const isTop = active.length > 0 && c.total === active[0].total;
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${isTop ? 'border-emerald-500/45 bg-emerald-500/10' : 'border-slate-800 bg-slate-900/60'}">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${c.slotNum === 1 ? 'bg-amber-500/20 text-amber-300' : c.slotNum === 2 ? 'bg-purple-500/20 text-purple-300' : 'bg-sky-500/20 text-sky-300'}">Slot ${c.slotNum}</span>
+              <span class="font-bold text-white">${c.raiderName}</span>
+              <span class="text-[11px] text-slate-400">${c.cls} ${c.spec}</span>
+              ${c.legPen > 0 ? '<span class="rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-300">橙武开始拾取 -7</span>' : ''}
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono text-slate-300">${fmtNum(c.base)} + ${fmtNum(c.bonus)}${c.legPen > 0 ? ` - <span class="text-orange-400">${c.legPen}</span>` : ''} = <strong class="text-sm ${isTop ? 'text-emerald-300' : 'text-white'}">${fmtNum(c.total)}</strong></span>
+              <button type="button" data-copy-award="${c.raiderName}" data-award-slot="Slot${c.slotNum}" title="复制拾取行粘贴到 LootHistory" class="rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 px-2 py-0.5 text-[10px] text-slate-200">记录拾取</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const lootedHtml = looted.length > 0 ? `
+        <div class="space-y-1.5 pt-2 border-t border-slate-800/90">
+          <div class="text-[11px] font-semibold text-slate-400">已通过 Priority List 拾取（自动移出竞争列表）：</div>
+          ${looted.map(c => `
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/70 bg-slate-900/40 px-3 py-2 text-xs text-slate-500">
+              <div class="flex items-center gap-2">
+                <span class="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">Slot ${c.slotNum}</span>
+                <span class="line-through text-slate-400">${c.raiderName}</span>
+                <span class="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">✓ 已拾取 (${c.lootRec?.date || '历史记录'})</span>
+              </div>
+              <span class="text-[11px] text-slate-500">不再参与竞争</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
+
+      panel.innerHTML = headerHtml + outcomeHtml + `
+        <div class="space-y-2">
+          <div class="text-xs font-semibold text-slate-400">当前有效竞争者（按 Priority 排序）：</div>
+          ${activeRowsHtml || '<div class="text-xs text-slate-500">无有效竞争者</div>'}
+        </div>
+        ${lootedHtml}
+      `;
+
+      // Bind copy-award buttons (TSV row ready to paste straight into LootHistory tab!)
+      panel.querySelectorAll('[data-copy-award]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const today = new Date().toISOString().slice(0, 10);
+          const tsv = [today, item.id, item.en || item.zh || item.fallbackName, btn.dataset.copyAward, 'Prio List 拾取'].join('\t');
+          const fallbackCopy = (text) => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch {}
+            document.body.removeChild(ta);
+            showToast(`已复制 ${btn.dataset.copyAward} 的拾取行（TSV），直接粘贴到 Google Sheet 的 LootHistory 末尾即可！`);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(tsv).then(() => {
+              showToast(`已复制 ${btn.dataset.copyAward} 的拾取行（TSV），直接粘贴到 Google Sheet 的 LootHistory 末尾即可！`);
+            }).catch(() => fallbackCopy(tsv));
+          } else {
+            fallbackCopy(tsv);
+          }
+        });
+      });
+
+      const rollBtn = document.getElementById('btn-sim-roll');
+      if (rollBtn) {
+        rollBtn.addEventListener('click', () => {
+          const top = active.filter(c => c.total === active[0].total);
+          const used = new Set();
+          const rolls = top.map(c => {
+            let r;
+            do { r = Math.floor(Math.random() * 100) + 1; } while (used.has(r));
+            used.add(r);
+            return { name: c.raiderName, roll: r };
+          });
+          app.rollResults = { itemId: item.id, rolls };
+          renderLookupDetail();
+        });
+      }
+    }
+
+    function renderRoster() {
+      const q = document.getElementById('roster-search').value.trim().toLowerCase();
+      const sortMode = document.getElementById('roster-sort').value;
+      const tbody = document.getElementById('roster-table-body');
+
+      let list = Array.from(app.raiders.values()).filter(r => {
+        if (!q) return true;
+        const slotTexts = [1, 2, 3].map(n => {
+          const s = r.slots[n];
+          if (!s) return '';
+          const it = app.items.get(s.itemId);
+          return it ? `${it.id} ${it.en} ${it.zh}` : '';
+        }).join(' ').toLowerCase();
+        return r.name.toLowerCase().includes(q) || r.cls.toLowerCase().includes(q) || slotTexts.includes(q);
+      });
+
+      if (sortMode === 'att_desc') list.sort((a, b) => b.att.total - a.att.total || a.name.localeCompare(b.name));
+      else if (sortMode === 'class_asc') list.sort((a, b) => (a.cls || '').localeCompare(b.cls || '') || a.name.localeCompare(b.name));
+      else list.sort((a, b) => a.name.localeCompare(b.name));
+
+      const renderSlotCell = (s) => {
+        if (!s) return '<span class="text-slate-600">—</span>';
+        const it = app.items.get(s.itemId);
+        const names = it ? itemDisplayNames(it) : { primary: `#${s.itemId}`, secondary: '' };
+        if (s.looted) {
+          return `
+            <div class="space-y-0.5 opacity-60">
+              <div class="line-through text-slate-400">${names.primary}</div>
+              <span class="inline-block rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">✓ 已拾取 (${s.lootRec?.date || ''})</span>
+            </div>
+          `;
+        }
+        return `
+          <div class="space-y-0.5">
+            <div class="font-semibold text-slate-100">${names.primary}</div>
+            <div class="text-[10px] text-slate-400 flex items-center gap-1.5">
+              <span>${names.secondary || ('#' + s.itemId)}</span>
+              <span class="font-mono font-bold text-emerald-300">Prio ${fmtNum(s.total)}</span>
+              ${s.legPen > 0 ? '<span class="text-orange-400 font-bold">(-7)</span>' : ''}
+            </div>
+          </div>
+        `;
+      };
+
+      tbody.innerHTML = list.map(r => `
+        <tr class="hover:bg-slate-800/35">
+          <td class="py-3 pr-3">
+            <div class="font-bold text-white flex items-center gap-1.5">
+              <span>${r.name}</span>
+              ${r.activeLegendary ? '<span class="rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-300">橙武 -7</span>' : ''}
+            </div>
+            <div class="text-[11px] text-slate-400">${r.cls || '未填职业'} ${r.spec}</div>
+          </td>
+          <td class="py-3 px-2">
+            <div class="font-mono font-bold text-emerald-300">+${fmtNum(r.att.total)}</div>
+            <div class="text-[10px] text-slate-400">正常 ${r.att.normal} · 替补 ${r.att.bench}${r.att.penalty > 0 ? ` · <span class="text-rose-400">扣分 ${r.att.penalty}</span>` : ''}</div>
+          </td>
+          <td class="py-3 px-2">${renderSlotCell(r.slots[1])}</td>
+          <td class="py-3 px-2">${renderSlotCell(r.slots[2])}</td>
+          <td class="py-3 px-2">${renderSlotCell(r.slots[3])}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderHistory() {
+      const q = document.getElementById('history-search').value.trim().toLowerCase();
+      const tbody = document.getElementById('history-table-body');
+      const rows = app.lootHistory.filter(rec => {
+        if (!q) return true;
+        const it = app.items.get(rec.itemId);
+        const txt = `${rec.date} ${rec.itemId} ${rec.itemName} ${rec.raiderName} ${it ? it.zh + ' ' + it.en : ''}`.toLowerCase();
+        return txt.includes(q);
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-500">暂无 Priority List 拾取记录</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(rec => {
+        const it = app.items.get(rec.itemId);
+        const names = it ? itemDisplayNames(it) : { full: rec.itemName };
+        // Auto-derive Slot from Raider's Slot1/2/3 if not stored in LootHistory
+        let derivedSlot = rec.slot || '';
+        if (!derivedSlot) {
+          const raider = app.raiders.get(normKey(rec.raiderName));
+          if (raider) {
+            for (const n of [1, 2, 3]) {
+              if (raider.slots[n] && raider.slots[n].itemId === rec.itemId) {
+                derivedSlot = `Slot ${n}`;
+                break;
+              }
+            }
+          }
+        }
+        return `
+          <tr class="hover:bg-slate-800/35">
+            <td class="py-2.5 pr-3 font-mono text-slate-300">${rec.date || '—'}</td>
+            <td class="py-2.5 px-2 font-mono text-slate-400">#${rec.itemId}</td>
+            <td class="py-2.5 px-2 font-semibold text-purple-300">${names.full}</td>
+            <td class="py-2.5 px-2 font-bold text-emerald-300">${rec.raiderName}</td>
+            <td class="py-2.5 px-2"><span class="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-200">${derivedSlot || 'Prio'}</span></td>
+            <td class="py-2.5 px-2 text-slate-400">${rec.note || ''}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. Live Google Sheet Fetcher (Zero-Backend Public CSV via gviz)
+    // =========================================================================
+    function extractSheetId(input) {
+      const s = String(input || '').trim();
+      const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (m) return m[1];
+      if (/^[a-zA-Z0-9-_]{20,}$/.test(s)) return s;
+      return '';
+    }
+
+    async function fetchTabCSV(sheetId, tabName) {
+      const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      return parseCSV(text);
+    }
+
+    async function loadFromGoogleSheet(sheetId) {
+      const requiredTabs = ['Slot1', 'Slot2', 'Slot3', 'Attendance'];
+      const optionalTabs = ['LootHistory', 'Legendary', 'ItemDict'];
+      const raw = {};
+      await Promise.all(requiredTabs.map(async t => {
+        raw[t] = await fetchTabCSV(sheetId, t);
+      }));
+      await Promise.all(optionalTabs.map(async t => {
+        try { raw[t] = await fetchTabCSV(sheetId, t); } catch { raw[t] = []; }
+      }));
+
+      app.mode = 'live';
+      app.sheetId = sheetId;
+      localStorage.setItem('wf_prio_sheet_id', sheetId);
+      const badge = document.getElementById('data-source-badge');
+      badge.textContent = '实时数据';
+      badge.className = 'rounded-full bg-emerald-500/15 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-300';
+      buildModel(raw);
+    }
+
+    // =========================================================================
+    // 7. Init & Event Bindings
+    // =========================================================================
+    function init() {
+      // Tab switching
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.remove('tab-active');
+            b.classList.add('text-slate-300');
+          });
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-300');
+          ['lookup', 'roster', 'history'].forEach(p => {
+            document.getElementById(`panel-${p}`).classList.toggle('hidden', p !== t);
+          });
+        });
+      });
+
+      // Filters
+      document.getElementById('lookup-search').addEventListener('input', renderLookupList);
+      document.getElementById('lookup-boss-filter').addEventListener('change', renderLookupList);
+      document.getElementById('roster-search').addEventListener('input', renderRoster);
+      document.getElementById('roster-sort').addEventListener('change', renderRoster);
+      document.getElementById('history-search').addEventListener('input', renderHistory);
+      // Check URL param ?sheet=<id> or saved localStorage
+      const DEFAULT_SHEET_ID = '1UtnK2HIO5boCVDmQ-feD4vvv4O_5TMkLhL40Mi-UpJQ';
+      const params = new URLSearchParams(window.location.search);
+      const urlSheet = extractSheetId(params.get('sheet') || '');
+      const savedSheet = localStorage.getItem('wf_prio_sheet_id') || '';
+      const targetSheet = urlSheet || savedSheet || DEFAULT_SHEET_ID;
+      if (targetSheet) {
+        loadFromGoogleSheet(targetSheet).catch(() => buildModel(MOCK_RAW));
+      } else {
+        buildModel(MOCK_RAW);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
