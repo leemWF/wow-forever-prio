@@ -1893,7 +1893,7 @@
       document.getElementById('roster-sort').addEventListener('change', renderRoster);
       document.getElementById('history-search').addEventListener('input', renderHistory);
       // Check URL param ?sheet=<id> or saved localStorage
-      const DEFAULT_SHEET_ID = '1UtnK2HIO5boCVDmQ-feD4vvv4O_5TMkLhL40Mi-UpJQ';
+      const DEFAULT_SHEET_ID = '1t1mk0Y_CFxXBTRYpfW5g5KC9moWZUtzGnby9DNGR3jc';
       const params = new URLSearchParams(window.location.search);
       const urlSheet = extractSheetId(params.get('sheet') || '');
       const savedSheet = localStorage.getItem('wf_prio_sheet_id') || '';
