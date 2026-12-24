@@ -4,30 +4,38 @@ on:
   workflow_dispatch:
     inputs:
       target_mode:
-        description: "发送目标（test=#forever-自动化测试, production=3个正式频道）"
+        description: "发送目标（test=#forever-自动化测试, production=3个正式副本频道）"
         type: choice
         default: "test"
         options:
           - test
           - production
       raid_filter:
-        description: "要创建的活动（首次测试建议先选 hyjal_20）"
+        description: "要创建的活动（all = 同时发所有已启用的 40/20/10 活动）"
         type: choice
-        default: "hyjal_20"
+        default: "all"
         options:
-          - hyjal_20
-          - onyxia_40
-          - barrow_10
           - all
+          - onyxia_40
+          - hyjal_20
+          - barrow_10_g1
+      week_offset:
+        description: "周偏移（0=最近的周五/周六；1=顺延一周，适合在周中提前发下周活动）"
+        type: choice
+        default: "0"
+        options:
+          - "0"
+          - "1"
       dry_run:
-        description: "仅打印参数预览，不实际发帖"
+        description: "仅打印日志预览，不实际发帖"
         type: boolean
         default: true
 
-  # 测试全部通过后，取消下面 3 行注释即可启用每周六晚自动发帖
-  # UTC 周日 05:00 = 美中冬令时周六 23:00 CST / 夏令时周日 00:00 CDT（美西 21:00 / 22:00）
+  # ===== 定时任务（Prod Test 通过后取消下面 2 行注释即可生效）=====
+  # UTC 每周日 06:00 = 美东周日 01:00 EST / 02:00 EDT（美西周六 22:00 PST / 23:00 PDT）
+  # 正好在周六 10人深穴（美东 21:30 开打）结束之后自动发下周签到
   # schedule:
-  #   - cron: "0 5 * * 0"
+  #   - cron: "0 6 * * 0"
 
 jobs:
   create-signups:
@@ -44,8 +52,10 @@ jobs:
       - name: Run Raid-Helper signup creator
         env:
           RH_API_KEY: ${{ secrets.RH_API_KEY }}
-          # 手动触发时使用下拉选项；定时触发（schedule）时默认走 test，确认无误后把下面 'test' 改为 'production'
+          # 手动触发时读取下拉选项；定时触发（schedule）时会走右侧默认值
+          # 启用 schedule 时，请把下面的 'test' 改成 'production'
           TARGET_MODE: ${{ github.event.inputs.target_mode || 'test' }}
           RAID_FILTER: ${{ github.event.inputs.raid_filter || 'all' }}
+          WEEK_OFFSET: ${{ github.event.inputs.week_offset || '0' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
         run: python3 scripts/create_weekly_signups.py
