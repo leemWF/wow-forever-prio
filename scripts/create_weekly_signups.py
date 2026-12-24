@@ -27,7 +27,7 @@ RAIDS = [
         "key": "onyxia_40",
         "enabled": True,
         "prod_channel_id": "1580438926420611216",  # #forever-40黑龙
-        "title": "Forever 40人黑龙报名",
+        "title": "Forever 40",
         "description": "40人黑龙每周例行团（美东 20:30 / 美西 17:30），请提前报名。",
         "weekday": 4,   # 周五
         "hour": 20,
@@ -38,7 +38,7 @@ RAIDS = [
         "key": "hyjal_20",
         "enabled": True,
         "prod_channel_id": "1564821636241170553",  # #forever-20海山
-        "title": "Forever 20人海山报名",
+        "title": "Forever 20",
         "description": "20人海山每周例行团（美东 21:30 / 美西 18:30），请周三晚排班前完成报名，如本周缺席请及时更新状态。",
         "weekday": 4,   # 周五
         "hour": 21,
@@ -49,7 +49,7 @@ RAIDS = [
         "key": "barrow_10_g1",
         "enabled": True,
         "prod_channel_id": "1578765149945335919",  # #forever-10深穴
-        "title": "Forever 10人深穴（一车）报名",
+        "title": "Forever 10 G1",
         "description": "10人深穴一车（美东 21:30 / 美西 18:30），请提前报名。",
         "weekday": 5,   # 周六
         "hour": 21,
@@ -61,7 +61,7 @@ RAIDS = [
         "key": "barrow_10_g2",
         "enabled": False,
         "prod_channel_id": "1578765149945335919",  # #forever-10深穴
-        "title": "Forever 10人深穴（二车）报名",
+        "title": "Forever 10 G2",
         "description": "10人深穴二车，请提前报名。",
         "weekday": 6,   # 待定（示例：周日）
         "hour": 21,
@@ -72,7 +72,7 @@ RAIDS = [
         "key": "barrow_10_g3",
         "enabled": False,
         "prod_channel_id": "1578765149945335919",  # #forever-10深穴
-        "title": "Forever 10人深穴（三车）报名",
+        "title": "Forever 10 G3",
         "description": "10人深穴三车，请提前报名。",
         "weekday": 0,   # 待定（示例：周一）
         "hour": 21,
@@ -166,7 +166,9 @@ def main() -> None:
         unix_ts = str(int(start_dt.timestamp()))
 
         channel_id = TEST_CHANNEL_ID if target_mode == "test" else raid["prod_channel_id"]
-        title = f"[测试] {raid['title']}" if target_mode == "test" else raid["title"]
+        description = (
+            f"[测试] {raid['description']}" if target_mode == "test" else raid["description"]
+        )
 
         payload = {
             "leaderId": LEADER_ID,
@@ -174,8 +176,8 @@ def main() -> None:
             "templateId": TEMPLATE_ID,
             "date": unix_ts,
             "time": unix_ts,
-            "title": title,
-            "description": raid["description"],
+            "title": raid["title"],
+            "description": description,
             "advancedSettings": {
                 "duration": raid["duration_minutes"],
                 "show_countdown": True,
@@ -195,9 +197,8 @@ def main() -> None:
         result = create_event(api_key, channel_id, payload)
         print(f"-> CREATED! Response: {json.dumps(result, ensure_ascii=False)}")
 
-        # 连续发多张卡片时稍微间隔 2 秒，避免触发接口频率限制
         if idx < len(selected) - 1:
-            time.sleep(2)
+            time.sleep(3)
 
 
 if __name__ == "__main__":
