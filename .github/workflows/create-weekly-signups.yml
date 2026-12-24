@@ -31,11 +31,9 @@ on:
         type: boolean
         default: true
 
-  # ===== 定时任务（Prod Test 通过后取消下面 2 行注释即可生效）=====
-  # UTC 每周日 06:00 = 美东周日 01:00 EST / 02:00 EDT（美西周六 22:00 PST / 23:00 PDT）
-  # 正好在周六 10人深穴（美东 21:30 开打）结束之后自动发下周签到
-  # schedule:
-  #   - cron: "0 6 * * 0"
+  # UTC 每周日 05:00 = 冬令时美西周六 21:00 / 美东周日 00:00（夏令时美西 22:00 / 美东 01:00）
+  schedule:
+    - cron: "0 5 * * 0"
 
 jobs:
   create-signups:
@@ -52,9 +50,7 @@ jobs:
       - name: Run Raid-Helper signup creator
         env:
           RH_API_KEY: ${{ secrets.RH_API_KEY }}
-          # 手动触发时读取下拉选项；定时触发（schedule）时会走右侧默认值
-          # 启用 schedule 时，请把下面的 'test' 改成 'production'
-          TARGET_MODE: ${{ github.event.inputs.target_mode || 'test' }}
+          TARGET_MODE: ${{ github.event.inputs.target_mode || 'production' }}
           RAID_FILTER: ${{ github.event.inputs.raid_filter || 'all' }}
           WEEK_OFFSET: ${{ github.event.inputs.week_offset || '0' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
