@@ -19,8 +19,9 @@ on:
           - onyxia_40
           - hyjal_20
           - barrow_10_g1
+          - barrow_10_g2
       week_offset:
-        description: "周偏移（0=最近的周五/周六；1=顺延一周，适合在周中提前发下周活动）"
+        description: "周偏移（0=最近的周五/周六/周日；1=顺延一周，适合在周中提前发下周活动）"
         type: choice
         default: "0"
         options:
